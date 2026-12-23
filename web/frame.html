@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#163649">
+<title>Relay Lab · 中转场可进化决策多智能体</title>
+<style>@@ui.css@@</style>
+</head>
+<body>
+<header><div class="frame bar">
+ <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M1 3h30l-4 6H1zm0 10h24l-4 6H1zm0 10h18l-4 6H1z" fill="#6de6c5"/></svg>Relay <em>Lab</em></div>
+ <nav aria-label="功能切换">
+ <button data-tab="live" class="active">调度现场</button><button data-tab="learn">策略进化</button><button data-tab="lab">对照实验</button><button data-tab="method">模型与文献</button>
+ </nav>
+ <div class="tools"><button id="export" title="导出 CSV、讲解卡或二维码"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 2v13m-5-5 5 5 5-5M4 14v7h16v-7"/></svg> 导出与分享</button></div>
+</div></header>
+<main class="frame">
+<section id="live" class="view">
+ <div class="toolbar">
+  <div><h1>中转场协同调度</h1><span class="sim">合成班次</span></div>
+  <div class="controlset">
+    <label>场景<select id="kind" aria-label="场景"></select></label>
+    <label>班次<select id="day" aria-label="班次"></select></label>
+    <label>策略<select id="policy" aria-label="策略"></select></label>
+    <button class="secondary" id="custom">改参数</button>
+  </div>
+ </div>
+ <div id="metrics" class="metrics paper"></div>
+ <div class="split">
+  <article class="paper floor">
+   <div class="row caption"><h2 id="phase"></h2><div class="status" id="stamp"></div></div>
+   <canvas id="plant" width="1560" height="885" role="img" aria-label="三条分拣线的调岗与分拣动画，右侧和下方列出每一项调动"></canvas>
+   <div class="player">
+    <button id="play" title="播放或暂停，快捷键为空格" class="primary">播放</button>
+    <button id="replay" title="从头播放" aria-label="从头播放">↺</button>
+    <input type="range" id="seek" aria-label="回放时间" min="0" max="36" value="0" step=".05">
+    <output id="clock">00 / 36s</output>
+    <select id="speed" aria-label="速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+   </div>
+   <div class="jump" id="jumps"></div>
+  </article>
+  <aside class="paper agentcard">
+    <div class="row caption"><h2>四方协商</h2><span id="tag" class="soft"></span></div>
+    <div id="messages"></div>
+    <div id="wire" aria-label="协商消息传递"><strong id="from"></strong><div class="rail"><span id="signal"></span><div><i id="packet"></i></div></div><strong id="to"></strong></div>
+    <div id="award"></div>
+    <div class="row cases"><span>切换对照</span><button id="without" class="secondary">关闭协商</button></div>
+  </aside>
+ </div>
+ <div class="explain" id="liveText"></div>
+ <div class="split lower">
+   <article class="paper inset"><div class="row"><h2>报价与审核</h2><span class="muted">每段 15 分钟</span></div>
+    <div class="scroll"><table id="quotes"></table></div><p class="tip" id="choice"></p>
+   </article>
+   <article class="paper inset"><h2>工号与去向</h2><div id="moves"></div><p class="tip">黄帽代表本班调动人员，虚线标出路线。箱子代表批次，主件为橙色，外单为青色。</p></article>
+ </div>
+ <div class="paper inset space"><div class="row"><h2>如果改变一个决策条件</h2><span class="muted">临时试验仅影响当前班次</span></div>
+  <div class="scroll"><table id="whatif"></table></div>
+ </div>
+</section>
+<section id="learn" class="view" hidden>
+ <div class="toolbar"><h1>四种群协同进化</h1><div class="controlset"><label>实验组<select id="version"><option value="history">精英保留与变异</option><option value="muteless">仅复制精英</option><option value="trial" id="local" hidden>本次现场重训</option></select></label><button class="primary" id="eplay">播放进化</button></div></div>
+ <div class="paper try">
+ <div class="controlset">
+  <strong>现场重训</strong><label>随机种子<select id="myseed"></select></label>
+  <label>换档半径<select id="radius"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+  <label><input type="checkbox" id="mutate" checked> 允许变异</label>
+  <button class="primary" id="train">开始重训</button><button class="secondary" id="saveRun">导出轨迹</button>
+ </div>
+ <p class="tip" role="status" id="trainNote">先用种子 42 和半径 1 重训，再取消变异重试。这里固定半径，程序会重新评估所有候选团队。</p>
+ </div>
+ <div class="metrics paper" id="fitmetrics"></div>
+ <div class="split">
+  <article class="paper inset">
+   <div class="row"><h2>训练轨迹</h2><select id="target" aria-label="训练图指标"><option value="net">模拟净贡献 / 元</option><option value="missed">主件未赶上 / 件</option><option value="short">外单未兑现 / 件</option><option value="hours12">投入人时</option></select></div>
+   <div id="graph"></div>
+   <div class="player"><button id="back" aria-label="上一步">−</button><input id="gen" aria-label="更新步数" type="range" min="0" max="24" step="1" value="0"><button id="forward" aria-label="下一步">+</button><output id="step"></output></div>
+   <div id="genegrid" class="genes"></div>
+   <p class="tip" id="why"></p>
+  </article>
+  <article class="paper inset"><h2 id="eRole">当前代表</h2><div id="family"></div>
+    <button id="apply" class="primary wide">带到调度现场</button><p class="tip">将此时的四个参数带入当前班次，重算报价、岗位和履约结果。不会重新选择参数。</p>
+  </article>
+ </div>
+ <article class="paper inset space"><h2>怎样读这条曲线</h2>
+   <p>默认种子 42。每个角色有 12 个候选，固定其他三方，用 112 个训练班次给候选打分。横轴每一步只更新一个角色，24 步共轮换 6 遍。代表也参与竞争，保留前 4 位，生成 8 个后代，允许重复。</p>
+   <p>评分先比较主件误班数和未赶上本班车的件数，再比较净贡献。第 1 步可以牺牲净贡献来减少误班。灰线是同一条训练轨迹的后续部分。留出班次不参与筛选。</p>
+   <div id="gridresult" class="scroll"></div>
+ </article>
+</section>
+<section id="lab" class="view" hidden>
+ <div class="toolbar"><h1>留出检验与压力测试</h1><label>每班额外实到主件<select id="shock"><option value="0">原始模拟</option><option value="1">+1,000 件</option><option value="2">+2,500 件</option><option value="3">+5,000 件</option></select></label></div>
+ <div id="labtip" class="explain"></div>
+ <article class="paper inset">
+ <div class="row"><h2>同一批 56 个班次，11 个对照</h2><button id="saveTable" class="secondary">导出当前对照</button></div>
+ <div class="scroll"><table id="policies"></table></div>
+ <p id="hint" class="tip"></p>
+ </article>
+ <article class="paper inset space"><h2>变异一定更好吗？</h2>
+ <p id="pairText"></p><div class="scroll"><table id="paired"></table></div>
+ <p class="tip">两组共享初始种群和随机数序列。两组都用训练成绩选择换档半径。表中结果始终来自无额外冲击的 56 个留出班次，十组共享数据，仅考察初始化敏感性。</p>
+ </article>
+</section>
+<section id="method" class="view" hidden>
+ <div class="toolbar"><h1>从研究问题到可运行规则</h1><span class="sim">独立合成 · 教学仿真</span></div>
+ <div class="paper inset essay">
+ <h2>为什么要有四个角色</h2>
+ <p>业务先申请订单，设备报可用时长，人力报可调岗位，干线负责保护主件。协调器先找能兑现提报量的组合，再比较含调动的人时。点击“锁定岗位”可以观察人力失去后续报价权会造成什么影响。</p>
+ <h3>班前信息决定承诺</h3>
+ <div class="formula">可批外单 = min(业务提报量, max(0, 计划产能 − 主件预测 − 保护量))</div>
+ <p>一段 15 分钟。A、B、C 每人每段分别最多处理 145、132、126 件，机器上限为 822、756、723 件。每条运行线安排 2 至 6 人，考虑线速后向下取整。先选总效率最高的人员分配，同效率时优先少调人。班前每调一人计 5 分钟和 2 元。</p>
+ <p>设备提议在满配所需段数上增加 a 段。人力从 9 岗增加 b 岗。业务提报取外单意向和 900 × c 的较小值。干线按 d 选择历史正误差分位。先做至多两轮各加一档的报价，再在训练选出的半径内双向换档。若保护量仍无法满足则用最大班次并暂停外单，硬约束优先于锁定试验。</p>
+ <h3>事后结算检验承诺</h3>
+ <div class="formula">模拟净贡献（元）= 0.23 × 完成外单 − 0.85 × 外单缺口 − 0.45 × 未赶上主件 − 2 × 调动人数</div>
+ <p>主件优先。计划内剩余的产能才用于外单。主件超出计划时允许原班续作至最晚发车段，外单不能使用延长时段。投入人时包括计划、续作和班前调动。此处为教学参数，固定薪酬、设备折旧等未计入，净贡献不等于企业利润。</p>
+ <h3>224 个合成班次如何分配</h3>
+ <p>前 56 班校准保护量，接着 112 班训练，最后 56 班留出。模拟日期仅用于区分班次。常规组含常规、周末、缺岗、检修和无外单。扰动组含促销、压窗、雨天和双重冲击。班前保护量来自 max(0, 实到 − 预测) 的历史经验分位。</p>
+ <div class="scroll" id="reserves"></div>
+ <p>校准样本小，扰动组的高分位可能低于常规组。分位值不能保证未来履约。调岗路线、读码和车流为压缩示意，模型按时段聚合，未模拟每件包裹的排队、空间避碰或整车装载率。</p>
+ <h3>方法来源与本项目的改动</h3>
+ <ol class="refs">
+  <li><a target="_blank" rel="noopener" href="https://doi.org/10.1109/TC.1980.1675516">Smith (1980) · The Contract Net Protocol</a><br>借鉴任务公告、投标、授标的消息顺序。这里用集中协调器审核时长与岗位组合，未实现分布式网络。</li>
+  <li><a target="_blank" rel="noopener" href="https://doi.org/10.1162/106365600568086">Potter &amp; De Jong (2000) · Cooperative Coevolution</a><br>将团队策略拆成四个子种群，用团队结果选出各角色代表。候选规模和步长由本项目设定。</li>
+  <li><a target="_blank" rel="noopener" href="https://doi.org/10.1016/j.ejor.2022.07.024">Khir, Erera &amp; Toriello (2023) · Robust planning of sorting operations in express delivery systems</a><br>参考快件分拣中到件数量与到达时间的不确定性。这里用预测误差和窗口缩短模拟两类冲击。</li>
+  <li><a target="_blank" rel="noopener" href="https://doi.org/10.1287/opre.1030.0065">Bertsimas &amp; Sim (2004) · The Price of Robustness</a><br>用统一和分组预留的对照讨论保护成本。这里采用经验分位规则，没有求解论文中的鲁棒优化模型。</li>
+ </ol>
+ <p class="tip">这些论文支持方法思路。班次、生产率、单价、惩罚和所有实验数字均为独立构造的教学设定，不能直接外推到实际企业。</p>
+ </div>
+</section>
+<footer>RELAY LAB　/　班次模拟与决策实验　<span>本地计算　·　动画采用压缩时间</span></footer>
+</main>
+<dialog id="edit"><form id="parameters">
+ <div class="row"><h2>自定义班前条件</h2><button type="button" data-close="edit">关闭</button></div>
+ <p>试着只改变一个条件，然后对照两轮报价。实到件量只用于结算。</p>
+ <div class="fields">
+ <label>主件预测量<input id="f" type="number" min="1000" max="80000" required></label>
+ <label>主件实到量<input id="q" type="number" min="0" max="90000" required></label>
+ <label>外单意向量<input id="o" type="number" min="0" max="30000" required></label>
+ <label>现场人数<input id="n" type="number" min="9" max="18" required></label>
+ <label>发车窗口（15 分钟段）<input id="w" type="number" min="8" max="24" required></label>
+ <label>设备状态<select id="machine"><option>三线正常</option><option>B 线检修</option><option>C 线检修</option><option>雨天降速</option></select></label>
+ <label>保护量分组<select id="risk"><option>常规组</option><option>扰动组</option></select></label>
+ </div>
+ <div class="row"><button type="button" class="secondary" id="revert">恢复原班次</button><button type="submit" class="primary">重算并播放</button></div>
+</form></dialog>
+<dialog id="share">
+ <div class="row"><h2>导出与分享</h2><button data-close="share">关闭</button></div>
+ <label for="oldNote">Obsidian 原任务笔记名（可选，无需 .md）</label><input id="oldNote" type="text" placeholder="RelayLab" maxlength="150">
+ <div class="sharebar"><button id="saveDay" class="secondary">当前班次 CSV</button><button id="note" class="secondary">Obsidian 讲解卡</button></div>
+ <h3>生成仓库或演示二维码</h3>
+ <p>在 GitHub 上传源码后，粘贴仓库主页让同学看代码，或粘贴已发布的 Pages 网址让同学直接看动画。二维码只保存地址，不包含源文件或访问权限。</p>
+ <label for="repo">GitHub 地址</label><input type="url" id="repo" placeholder="https://github.com/用户名/relay-lab" autocomplete="off" spellcheck="false">
+ <div class="sharebar"><button id="qr" class="primary">本地生成</button><button id="saveQR" class="secondary" disabled>下载 PNG</button></div>
+ <div id="qrhint" role="status"></div><canvas id="qrpic" hidden></canvas>
+ <p class="tip">只支持 github.com 仓库主页和 github.io 首页。生成时不联网，请用手机扫码核对实际访问权限。导出源码可在仓库主页选择 Code → Download ZIP。</p>
+</dialog>
+<script id="payload" type="application/json">@@DATA@@</script>
+<script>
+"use strict";
+@@scene.js@@
+@@model.js@@
+@@qr.js@@
+@@app.js@@
+</script>
+</body>
+</html>
